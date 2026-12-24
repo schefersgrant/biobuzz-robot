@@ -65,6 +65,7 @@ public class LauncherTest extends OpMode {
         if (gamepad1.dpadUpWasPressed()) launcherPower = Range.clip(launcherPower + 0.05, 0, 1);
         if (gamepad1.dpadDownWasPressed()) launcherPower = Range.clip(launcherPower - 0.05, 0, 1);
         launcher.setPower(launcherOn ? launcherPower : 0);
+        launcher.update(); // refreshes the velocity reading (open loop: doesn't change power)
 
         // ---------------- Gate ----------------
         if (gamepad1.dpadRightWasPressed()) jogGate(+0.01);
