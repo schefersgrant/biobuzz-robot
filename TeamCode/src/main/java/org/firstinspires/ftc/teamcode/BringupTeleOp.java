@@ -25,7 +25,7 @@ import org.firstinspires.ftc.teamcode.sub_systems.Intake;
  *   Left bumper       hold for slow mode
  *   Back              toggle robot-centric / field-centric (field-centric needs good odometry)
  *   Start             reset pose to (0, 0, 0)
- *   Left trigger      intake                    Right trigger   outtake
+ *   Left trigger      intake (stages 1-2 only)  Right trigger   outtake (stages 1-2)
  *   A                 flower servo: collect     B               flower servo: stow
  */
 @TeleOp(name = "Bringup TeleOp", group = "Robot")
@@ -101,7 +101,7 @@ public class BringupTeleOp extends OpMode {
         telemetry.addData("X (in)", "%.2f", pose.x());
         telemetry.addData("Y (in)", "%.2f", pose.y());
         telemetry.addData("Heading (deg)", "%.1f", Math.toDegrees(pose.heading()));
-        telemetry.addData("Intake power", "%.2f", intake.left.getPower());
+        telemetry.addData("Intake power", "%.2f", intake.getPower());
         telemetry.addData("Flower servo", FlowerServo.positionsSet() ? flower.state() : "positions not set");
         telemetry.addData("Loop (ms)", "%.1f", loopTimer.milliseconds());
         loopTimer.reset();

@@ -22,7 +22,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
  */
 public class Turret {
     // ---------------- Hardware ----------------
-    public static final String MOTOR_NAME = "c3";
+    public static final String MOTOR_NAME = "e3"; // TODO: c3 is now the launcher; confirm port
     /** Set so that POSITIVE power turns the turret COUNTER-CLOCKWISE (seen from above). */
     public static DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD; // TODO verify
 
