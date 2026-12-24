@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.pedroPathing;
 
+import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.tuning.autotune.Procedure;
 import com.pedropathing.tuning.autotune.Tuner;
 
@@ -27,9 +28,8 @@ public class Tuning {
 
     @Tuner(name = "3. Tests")
     public static Procedure tests() {
-        // Foresight is null until it is tuned, so only the Localization, Odometry, Pose and
-        // Driving tests work for now. See Constants.java for what to change after tuning.
-        return new Tests(Constants::drivetrain, Constants::localizer, null);
+        return new Tests(Constants::drivetrain, Constants::localizer,
+                () -> new Foresight(Constants.foresightConfig));
     }
 
     @Tuner(name = "4. Foresight Tuner")

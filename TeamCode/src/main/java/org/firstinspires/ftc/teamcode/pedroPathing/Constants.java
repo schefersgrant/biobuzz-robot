@@ -1,6 +1,11 @@
 package org.firstinspires.ftc.teamcode.pedroPathing;
 
+import com.pedropathing.algorithm.Foresight;
+import com.pedropathing.algorithm.ForesightConfig;
+import com.pedropathing.controllers.Controller;
 import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Matrix;
+import com.pedropathing.math.Vector2D;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.PinpointConfig;
@@ -20,7 +25,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
  *  1. Mecanum Tuner  -> drivetrainConfig   (confirms motor directions)
  *  2. Pinpoint Tuner -> localizerConfig    (pod directions + offsets)
  *  3. Tests > Localization Test            (check x/y/heading go the right way)
- *  4. Foresight Tuner -> foresightConfig   (needed before any path following)
+ *  4. Foresight Tuner -> foresightConfig   (done; needed for any path following)
  */
 public class Constants {
 
@@ -57,16 +62,34 @@ public class Constants {
     });
 
     // ---------------------------------------------------------------------------------------
-    // Foresight (the path-following algorithm). NOT TUNED YET.
-    // After running the Foresight Tuner:
-    //   1. Paste its "public static ForesightConfig foresightConfig = ..." block here and add
-    //      these imports: com.pedropathing.algorithm.Foresight,
-    //      com.pedropathing.algorithm.ForesightConfig, com.pedropathing.controllers.Controller,
-    //      com.pedropathing.math.Matrix, com.pedropathing.math.Vector2D
-    //   2. Replace the body of create() with:
-    //        return new Follower(localizer(h), drivetrain(h), new Foresight(foresightConfig));
-    //   3. In Tuning.tests(), replace the null with () -> new Foresight(Constants.foresightConfig)
+    // Foresight (path following). Tuned 2026-12-24 on a 6x6 ft tile area with turret+launcher
+    // mounted. Re-run the Foresight Tuner on a full field if paths overshoot or stop short.
     // ---------------------------------------------------------------------------------------
+    public static ForesightConfig foresightConfig = new ForesightConfig(
+            c -> {
+                Controller primaryTranslationalForward = Controller.proportional(0.24959855735959127);
+                Controller secondaryTranslationalForward = Controller.proportional(0.09221999754808428);
+                Controller primaryTranslationalLateral = Controller.proportional(0.3424925929843116);
+                Controller secondaryTranslationalLateral = Controller.proportional(0.1265418615370717);
+
+                c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
+                c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
+
+                c.coast.set(Controller.proportionalFeedforward(0.011437014968755113));
+                c.brake.set(Controller.proportionalFeedforward(0.009721462723441847));
+
+                c.headingFeedback.set(Controller.proportional(1.3667756756630112));
+                c.headingBrakeCoefficients.set(Vector2D.cartesian(0.06489470442046502, 0.004341856173542139));
+
+                c.linearBrakeCoefficients.set(Matrix.diag(0.11662595213368407, 0.07919416778492772));
+                c.quadraticBrakeCoefficients.set(Matrix.diag(0.0014139426270040423, 0.0013373032304196415));
+
+                c.maxAchievableForwardVelocity.set(80.88535900622679);
+                c.maxAchievableStrafeVelocity.set(67.70405584618763);
+                c.naturalForwardDeceleration.set(30.51391334901782);
+                c.naturalStrafeDeceleration.set(61.09727044107312);
+            }
+    );
 
     public static Mecanum drivetrain(HardwareMap h) {
         return new Mecanum(h, drivetrainConfig);
@@ -76,10 +99,8 @@ public class Constants {
         return new PinpointLocalizer(h, localizerConfig);
     }
 
-    /** Full Pedro follower (paths, hold, field-centric manual). Needs Foresight tuned first. */
+    /** Full Pedro follower: paths, holding position, field-centric manual drive. */
     public static Follower create(HardwareMap h) {
-        throw new IllegalStateException(
-                "Pedro Foresight is not tuned yet. Run the Foresight Tuner and follow the steps in "
-                        + "Constants.java before using an OpMode that needs the Follower.");
+        return new Follower(localizer(h), drivetrain(h), new Foresight(foresightConfig));
     }
 }
