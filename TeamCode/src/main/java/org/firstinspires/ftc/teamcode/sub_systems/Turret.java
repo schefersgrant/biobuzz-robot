@@ -4,11 +4,11 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.OpModeStorage;
 
 /**
  * BIOBUZZ turret: goBILDA 5203 435 rpm motor, 22T pinion -> 59T turret gear.
@@ -39,7 +39,8 @@ public class Turret {
     public static double kS = 0.0;    // power to overcome friction
     public static double kP = 0.01;   // power per degree of error (10 deg error -> 0.1 power)
     public static double kD = 0.0;    // power per deg/s of velocity error (damping)
-    public static double kV = 0.0;    // power per deg/s of target velocity (robot-turn feedforward)
+    public static double kV = 0.001;  // power per deg/s of target velocity. ~1/973: the turret's
+                                      // free speed is ~973 deg/s at full power. Refine in the tuner.
     public static double MAX_POWER = 0.5;     // raise once tuned
     public static double DEADBAND_DEG = 0.5;  // inside this, no kP/kS: stops chatter from backlash
     public static double AT_TARGET_DEG = 1.5; // isAtTarget() tolerance
@@ -51,17 +52,10 @@ public class Turret {
     public static double PIVOT_OFFSET_X = -.624; // TODO from CAD
     public static double PIVOT_OFFSET_Y = 0.0; // TODO from CAD
 
-    // ---------------- Homing (SWYFT SR-sense, not wired yet) ----------------
-    /** Digital port name of the magnet sensor in the robot config, or "" if not wired yet. */
-    public static String HOME_SENSOR_NAME = "";
-    /** Turret angle when the magnet is over the sensor. "Northeast" = front-right = NEGATIVE. */
-    public static double HOME_ANGLE_DEG = -150; // TODO confirm sign/value once the magnet is mounted
-    public static boolean HOME_SENSOR_ACTIVE_LOW = true; // most hall sensors read LOW at the magnet
 
     public enum Mode { OFF, MANUAL, POSITION }
 
     public final DcMotorEx motor;
-    private final DigitalChannel homeSensor;
 
     private Mode mode = Mode.OFF;
     private int zeroTicks = 0;
@@ -72,15 +66,16 @@ public class Turret {
     public Turret(HardwareMap hardwareMap) {
         motor = hardwareMap.get(DcMotorEx.class, MOTOR_NAME);
         motor.setDirection(DIRECTION);
-        motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        // No encoder reset here: the zero is kept across OpModes (see zeroHere / OpModeStorage).
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER); // we run our own controller
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         motor.setPower(0);
 
-        homeSensor = HOME_SENSOR_NAME.isEmpty()
-                ? null : hardwareMap.get(DigitalChannel.class, HOME_SENSOR_NAME);
-        if (homeSensor != null) homeSensor.setMode(DigitalChannel.Mode.INPUT);
-        // Until homing exists: the turret's angle at INIT is 0, so start it pointing forward.
+        // No homing sensor. The turret's zero (pointing straight forward) is set by zeroHere(),
+        // which autonomous calls in init with the turret lined up by hand. TeleOp reuses that
+        // zero if an autonomous already set it this power cycle; otherwise it zeros at INIT.
+        if (OpModeStorage.turretZeroTicks != null) zeroTicks = OpModeStorage.turretZeroTicks;
+        else zeroHere();
     }
 
     // ================= Commands =================
@@ -143,9 +138,19 @@ public class Turret {
         return faulted;
     }
 
-    /** Declare that the turret is currently at {@code degrees} (e.g. 0 when centred by hand). */
+    /**
+     * Declare that the turret is currently pointing straight forward. Saved in OpModeStorage so
+     * the next OpMode (e.g. TeleOp after auto) keeps the same zero. Call this in autonomous init
+     * with the turret lined up to its alignment mark, or from a driver "re-zero" button.
+     */
+    public void zeroHere() {
+        rezeroAt(0);
+    }
+
+    /** Declare that the turret is currently at {@code degrees}. Also saved in OpModeStorage. */
     public void rezeroAt(double degrees) {
         zeroTicks = motor.getCurrentPosition() - (int) Math.round(degrees * TICKS_PER_DEGREE);
+        OpModeStorage.turretZeroTicks = zeroTicks;
     }
 
     /** Call every loop. */
@@ -204,12 +209,6 @@ public class Turret {
         return mode == Mode.POSITION && Math.abs(errorDeg) < AT_TARGET_DEG;
     }
 
-    public boolean hasHomeSensor() { return homeSensor != null; }
-
-    public boolean isHomeSensorTriggered() {
-        if (homeSensor == null) return false;
-        return homeSensor.getState() != HOME_SENSOR_ACTIVE_LOW;
-    }
 
     public static double wrapDeg(double deg) {
         double a = deg % 360.0;

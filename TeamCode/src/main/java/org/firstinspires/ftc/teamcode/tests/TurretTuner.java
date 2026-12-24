@@ -64,7 +64,7 @@ public class TurretTuner extends OpMode {
 
     @Override
     public void start() {
-        turret.rezeroAt(0);
+        turret.zeroHere();
         localizer.setPose(Pose.zero());
     }
 
@@ -82,7 +82,7 @@ public class TurretTuner extends OpMode {
             mode = Mode.HOLD_FIELD;
             holdFieldDeg = Math.toDegrees(pose.heading()) + turret.getAngle();
         }
-        if (gamepad1.leftStickButtonWasPressed()) { turret.rezeroAt(0); step(0); }
+        if (gamepad1.leftStickButtonWasPressed()) { turret.zeroHere(); step(0); }
         if (gamepad1.backWasPressed()) turret.clearFault();
 
         // ---------- run the mode ----------
@@ -136,7 +136,6 @@ public class TurretTuner extends OpMode {
             telemetry.addData("Robot heading (deg)", "%.1f", Math.toDegrees(pose.heading()));
             telemetry.addData("Robot turn rate (deg/s)", "%.1f", Math.toDegrees(omega));
         }
-        if (turret.hasHomeSensor()) telemetry.addData("Home sensor", turret.isHomeSensorTriggered() ? "MAGNET" : "-");
         telemetry.addLine();
         for (int i = 0; i < GAIN_NAMES.length; i++) {
             telemetry.addData((i == gainIndex ? "> " : "  ") + GAIN_NAMES[i], "%.4f", getGain(i));
