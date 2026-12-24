@@ -12,8 +12,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class Gate {
     public static final String HARDWARE_NAME = "cs0"; // TODO: Control Hub servo port 0? confirm
 
-    public static double CLOSED = Double.NaN; // TODO: fill in from Launcher Test
-    public static double OPEN = Double.NaN;   // TODO: fill in from Launcher Test
+    public static double CLOSED = 0.15;
+    public static double OPEN = 0.34;
 
     public enum State { UNKNOWN, CLOSED, OPEN }
 

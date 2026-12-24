@@ -15,7 +15,7 @@ public class Launcher {
     public static final String MOTOR_NAME = "c3";
 
     /** Positive power must spin the flywheel in the direction that launches pieces. */
-    public static DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD; // TODO verify
+    public static DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.REVERSE; // verified in Launcher Test
 
     public final DcMotorEx motor;
 
