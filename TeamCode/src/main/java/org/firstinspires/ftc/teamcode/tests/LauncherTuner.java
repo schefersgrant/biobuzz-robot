@@ -21,8 +21,8 @@ import org.firstinspires.ftc.teamcode.sub_systems.Transfer;
  *   Right bumper   launcher on/off (either mode)
  *   Right trigger  hold to FIRE: opens the gate, runs transfer + intake. Release closes the gate.
  *
- * GAMEPAD 2: edit gains live
- *   dpad up/down select a gain, dpad right/left +/- step, bumpers change the step size.
+ * EDIT GAINS: HOLD gamepad 1's LEFT TRIGGER (or use gamepad 2, no trigger needed), then
+ *   dpad up/down select a gain, dpad right/left +/- step, right/left bumper bigger/smaller step.
  *   Copy the final numbers into Launcher.java (edits are lost when the robot app restarts).
  *
  * Each time the speed dips below the ready band (a ball going through), the tuner records how
@@ -75,20 +75,22 @@ public class LauncherTuner extends OpMode {
 
     @Override
     public void loop() {
+        boolean editing = gamepad1.left_trigger > 0.5;
+
         // ---------- mode / on-off ----------
         if (gamepad1.bWasPressed()) mode = Mode.OPEN_LOOP;
         if (gamepad1.aWasPressed()) mode = Mode.SPEED;
-        if (gamepad1.rightBumperWasPressed()) { on = !on; resetDips(); }
+        if (!editing && gamepad1.rightBumperWasPressed()) { on = !on; resetDips(); }
 
         if (mode == Mode.OPEN_LOOP) {
-            if (gamepad1.dpadUpWasPressed()) openLoopPower = Range.clip(openLoopPower + 0.05, 0, 1);
-            if (gamepad1.dpadDownWasPressed()) openLoopPower = Range.clip(openLoopPower - 0.05, 0, 1);
+            if (!editing && gamepad1.dpadUpWasPressed()) openLoopPower = Range.clip(openLoopPower + 0.05, 0, 1);
+            if (!editing && gamepad1.dpadDownWasPressed()) openLoopPower = Range.clip(openLoopPower - 0.05, 0, 1);
             if (on) launcher.setPower(openLoopPower); else launcher.off();
         } else {
-            if (gamepad1.dpadUpWasPressed()) target += 50;
-            if (gamepad1.dpadDownWasPressed()) target = Math.max(0, target - 50);
-            if (gamepad1.dpadRightWasPressed()) target += 250;
-            if (gamepad1.dpadLeftWasPressed()) target = Math.max(0, target - 250);
+            if (!editing && gamepad1.dpadUpWasPressed()) target += 50;
+            if (!editing && gamepad1.dpadDownWasPressed()) target = Math.max(0, target - 50);
+            if (!editing && gamepad1.dpadRightWasPressed()) target += 250;
+            if (!editing && gamepad1.dpadLeftWasPressed()) target = Math.max(0, target - 250);
             if (on) launcher.setTargetVelocity(target); else launcher.off();
         }
         launcher.update();
@@ -115,7 +117,7 @@ public class LauncherTuner extends OpMode {
         wasFiring = firing;
 
         measureDips(vel);
-        editGains();
+        editGains(editing);
 
         // ---------- telemetry ----------
         telemetry.addData("Mode", mode + (on ? "  (ON)" : "  (off)"));
@@ -143,6 +145,7 @@ public class LauncherTuner extends OpMode {
             telemetry.addData((i == gainIndex ? "> " : "  ") + GAIN_NAMES[i], "%.7f", getGain(i));
         }
         telemetry.addData("Step size", "%.6f", STEPS[stepIndex]);
+        telemetry.addLine(editing ? "EDITING GAINS (release left trigger to stop)" : "Hold LEFT TRIGGER to edit gains");
         telemetry.update();
     }
 
@@ -174,14 +177,25 @@ public class LauncherTuner extends OpMode {
         lastDipPct = worstDipPct = lastRecoveryMs = 0;
     }
 
-    private void editGains() {
-        if (gamepad2.dpadUpWasPressed()) gainIndex = (gainIndex + GAIN_NAMES.length - 1) % GAIN_NAMES.length;
-        if (gamepad2.dpadDownWasPressed()) gainIndex = (gainIndex + 1) % GAIN_NAMES.length;
-        if (gamepad2.rightBumperWasPressed()) stepIndex = Math.max(0, stepIndex - 1);
-        if (gamepad2.leftBumperWasPressed()) stepIndex = Math.min(STEPS.length - 1, stepIndex + 1);
+    /**
+     * Gain editing: gamepad 2's dpad/bumpers always edit gains; gamepad 1's do too while its
+     * LEFT TRIGGER is held (so one controller is enough).
+     */
+    private void editGains(boolean editing) {
+        boolean up = (editing && gamepad1.dpadUpWasPressed()) | gamepad2.dpadUpWasPressed();
+        boolean down = (editing && gamepad1.dpadDownWasPressed()) | gamepad2.dpadDownWasPressed();
+        boolean right = (editing && gamepad1.dpadRightWasPressed()) | gamepad2.dpadRightWasPressed();
+        boolean left = (editing && gamepad1.dpadLeftWasPressed()) | gamepad2.dpadLeftWasPressed();
+        boolean bigger = (editing && gamepad1.rightBumperWasPressed()) | gamepad2.rightBumperWasPressed();
+        boolean smaller = (editing && gamepad1.leftBumperWasPressed()) | gamepad2.leftBumperWasPressed();
+
+        if (up) gainIndex = (gainIndex + GAIN_NAMES.length - 1) % GAIN_NAMES.length;
+        if (down) gainIndex = (gainIndex + 1) % GAIN_NAMES.length;
+        if (bigger) stepIndex = Math.max(0, stepIndex - 1);
+        if (smaller) stepIndex = Math.min(STEPS.length - 1, stepIndex + 1);
         double delta = 0;
-        if (gamepad2.dpadRightWasPressed()) delta = STEPS[stepIndex];
-        if (gamepad2.dpadLeftWasPressed()) delta = -STEPS[stepIndex];
+        if (right) delta = STEPS[stepIndex];
+        if (left) delta = -STEPS[stepIndex];
         if (delta != 0) setGain(gainIndex, Math.max(0, getGain(gainIndex) + delta));
     }
 

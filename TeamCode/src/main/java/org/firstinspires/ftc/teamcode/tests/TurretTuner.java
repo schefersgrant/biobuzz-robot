@@ -16,15 +16,15 @@ import org.firstinspires.ftc.teamcode.sub_systems.Turret;
  *
  * GAMEPAD 1: pick a mode
  *   X  MANUAL      right stick X jogs the turret (left = CCW). Use for direction + ticks checks.
- *   B  OPEN LOOP   hold right trigger = +test power, left trigger = -test power,
+ *   B  OPEN LOOP   push right stick left = +test power (CCW), right = -test power (CW),
  *                  dpad up/down change test power by 0.005. Use to find kS.
  *   A  STEP        dpad up/down +/-10 deg, dpad left/right +45/-45 deg,
  *                  left/right bumper +90/-90 deg, right stick button = 0 deg.
  *   Y  HOLD FIELD  turret holds the field direction it faced when you pressed Y.
  *   Left stick button: declare the current turret position to be 0 deg.
  *
- * GAMEPAD 2: edit gains live
- *   dpad up/down select a gain, dpad right/left +/- step, bumpers change the step size.
+ * EDIT GAINS: HOLD gamepad 1's LEFT TRIGGER (or use gamepad 2, no trigger needed), then
+ *   dpad up/down select a gain, dpad right/left +/- step, right/left bumper bigger/smaller step.
  *   Copy the final numbers into Turret.java: edits are lost when the robot app restarts or
  *   new code is installed.
  *
@@ -74,6 +74,8 @@ public class TurretTuner extends OpMode {
         Pose pose = localizer.pose();
         double omega = localizer.velocity().omega;
 
+        boolean editing = gamepad1.left_trigger > 0.5;
+
         // ---------- mode selection ----------
         if (gamepad1.xWasPressed()) mode = Mode.MANUAL;
         if (gamepad1.bWasPressed()) mode = Mode.OPEN_LOOP;
@@ -91,15 +93,16 @@ public class TurretTuner extends OpMode {
                 turret.setManualPower(-gamepad1.right_stick_x * 0.3);
                 break;
             case OPEN_LOOP:
-                if (gamepad1.dpadUpWasPressed()) testPower += 0.005;
-                if (gamepad1.dpadDownWasPressed()) testPower = Math.max(0, testPower - 0.005);
+                if (!editing && gamepad1.dpadUpWasPressed()) testPower += 0.005;
+                if (!editing && gamepad1.dpadDownWasPressed()) testPower = Math.max(0, testPower - 0.005);
                 double p = 0;
-                if (gamepad1.right_trigger > 0.5) p = testPower;
-                if (gamepad1.left_trigger > 0.5) p = -testPower;
+                if (gamepad1.right_stick_x < -0.5) p = testPower;
+                if (gamepad1.right_stick_x > 0.5) p = -testPower;
                 turret.setManualPower(p);
                 break;
             case STEP:
                 double t = turret.getTarget();
+                if (editing) { measureStep(); break; }
                 if (gamepad1.dpadUpWasPressed()) step(t + 10);
                 if (gamepad1.dpadDownWasPressed()) step(t - 10);
                 if (gamepad1.dpadLeftWasPressed()) step(t + 45);
@@ -115,7 +118,7 @@ public class TurretTuner extends OpMode {
         }
         turret.update();
 
-        editGains();
+        editGains(editing);
 
         // ---------- telemetry ----------
         if (turret.isFaulted()) telemetry.addLine("!!! FAULT: turret ran past its limit. Check DIRECTION. BACK clears.");
@@ -141,6 +144,7 @@ public class TurretTuner extends OpMode {
             telemetry.addData((i == gainIndex ? "> " : "  ") + GAIN_NAMES[i], "%.4f", getGain(i));
         }
         telemetry.addData("Step size", STEPS[stepIndex]);
+        telemetry.addLine(editing ? "EDITING GAINS (release left trigger to stop)" : "Hold LEFT TRIGGER to edit gains");
         telemetry.update();
     }
 
@@ -167,14 +171,25 @@ public class TurretTuner extends OpMode {
         }
     }
 
-    private void editGains() {
-        if (gamepad2.dpadUpWasPressed()) gainIndex = (gainIndex + GAIN_NAMES.length - 1) % GAIN_NAMES.length;
-        if (gamepad2.dpadDownWasPressed()) gainIndex = (gainIndex + 1) % GAIN_NAMES.length;
-        if (gamepad2.rightBumperWasPressed()) stepIndex = Math.max(0, stepIndex - 1);
-        if (gamepad2.leftBumperWasPressed()) stepIndex = Math.min(STEPS.length - 1, stepIndex + 1);
+    /**
+     * Gain editing: gamepad 2's dpad/bumpers always edit gains; gamepad 1's do too while its
+     * LEFT TRIGGER is held (so one controller is enough).
+     */
+    private void editGains(boolean editing) {
+        boolean up = (editing && gamepad1.dpadUpWasPressed()) | gamepad2.dpadUpWasPressed();
+        boolean down = (editing && gamepad1.dpadDownWasPressed()) | gamepad2.dpadDownWasPressed();
+        boolean right = (editing && gamepad1.dpadRightWasPressed()) | gamepad2.dpadRightWasPressed();
+        boolean left = (editing && gamepad1.dpadLeftWasPressed()) | gamepad2.dpadLeftWasPressed();
+        boolean bigger = (editing && gamepad1.rightBumperWasPressed()) | gamepad2.rightBumperWasPressed();
+        boolean smaller = (editing && gamepad1.leftBumperWasPressed()) | gamepad2.leftBumperWasPressed();
+
+        if (up) gainIndex = (gainIndex + GAIN_NAMES.length - 1) % GAIN_NAMES.length;
+        if (down) gainIndex = (gainIndex + 1) % GAIN_NAMES.length;
+        if (bigger) stepIndex = Math.max(0, stepIndex - 1);
+        if (smaller) stepIndex = Math.min(STEPS.length - 1, stepIndex + 1);
         double delta = 0;
-        if (gamepad2.dpadRightWasPressed()) delta = STEPS[stepIndex];
-        if (gamepad2.dpadLeftWasPressed()) delta = -STEPS[stepIndex];
+        if (right) delta = STEPS[stepIndex];
+        if (left) delta = -STEPS[stepIndex];
         if (delta != 0) setGain(gainIndex, Math.max(0, getGain(gainIndex) + delta));
     }
 
