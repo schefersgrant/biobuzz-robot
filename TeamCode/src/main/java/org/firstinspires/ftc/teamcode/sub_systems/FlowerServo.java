@@ -14,7 +14,7 @@ public class FlowerServo {
     public static final String HARDWARE_NAME = "es0"; // Expansion Hub servo port 0
 
     public static double STOWED = 0.21;
-    public static double COLLECT = 0.965;
+    public static double COLLECT = 0.94;
 
     public enum State { UNKNOWN, STOWED, COLLECT }
 
