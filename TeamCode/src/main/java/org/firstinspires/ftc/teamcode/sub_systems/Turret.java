@@ -42,12 +42,12 @@ public class Turret {
     public static double MAX_ANGLE_DEG = 160;
 
     // ---------------- Gains (tune with TurretTuner) ----------------
-    public static double kS = 0.0;    // power to overcome friction
-    public static double kP = 0.01;   // power per degree of error (10 deg error -> 0.1 power)
-    public static double kD = 0.0;    // power per deg/s of velocity error (damping)
+    public static double kS = 0.056;    // power to overcome friction
+    public static double kP = 0.013;   // power per degree of error (10 deg error -> 0.1 power)
+    public static double kD = 0.0007;    // power per deg/s of velocity error (damping)
     public static double kV = 0.001;  // power per deg/s of target velocity. ~1/973: the turret's
                                       // free speed is ~973 deg/s at full power. Refine in the tuner.
-    public static double MAX_POWER = 0.5;     // raise once tuned
+    public static double MAX_POWER = 0.8;     // raise once tuned
     public static double DEADBAND_DEG = 0.5;  // inside this, no kP/kS: stops chatter from backlash
     public static double AT_TARGET_DEG = 1.5; // isAtTarget() tolerance
     /** Beyond a limit by this much = something is wrong (e.g. DIRECTION backwards): shut off. */
