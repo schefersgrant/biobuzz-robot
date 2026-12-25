@@ -24,13 +24,13 @@ public class Turret {
     // ---------------- Hardware ----------------
     public static final String MOTOR_NAME = "e3"; // TODO: c3 is now the launcher; confirm port
     /** Set so that POSITIVE power turns the turret COUNTER-CLOCKWISE (seen from above). */
-    public static DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD; // verified: +power = CCW
+    public static DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.REVERSE; // FORWARD turned it CW
     /**
      * Set true if the encoder counts DOWN while positive power turns the turret CCW. That
      * happens when the motor's power leads are swapped (e.g. a reversed extension cable).
      * Changing DIRECTION can't fix it, because DIRECTION flips the motor and encoder together.
      */
-    public static boolean ENCODER_INVERTED = true;
+    public static boolean ENCODER_INVERTED = false; // motor and encoder agree: leave false
 
     public static final double MOTOR_TICKS_PER_REV = 384.5;      // 5203 435 rpm output shaft
     public static final double GEAR_RATIO = 59.0 / 22.0;          // turret gear / pinion
