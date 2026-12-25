@@ -24,7 +24,13 @@ public class Turret {
     // ---------------- Hardware ----------------
     public static final String MOTOR_NAME = "e3"; // TODO: c3 is now the launcher; confirm port
     /** Set so that POSITIVE power turns the turret COUNTER-CLOCKWISE (seen from above). */
-    public static DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD; // TODO verify
+    public static DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD; // verified: +power = CCW
+    /**
+     * Set true if the encoder counts DOWN while positive power turns the turret CCW. That
+     * happens when the motor's power leads are swapped (e.g. a reversed extension cable).
+     * Changing DIRECTION can't fix it, because DIRECTION flips the motor and encoder together.
+     */
+    public static boolean ENCODER_INVERTED = true;
 
     public static final double MOTOR_TICKS_PER_REV = 384.5;      // 5203 435 rpm output shaft
     public static final double GEAR_RATIO = 59.0 / 22.0;          // turret gear / pinion
@@ -149,7 +155,7 @@ public class Turret {
 
     /** Declare that the turret is currently at {@code degrees}. Also saved in OpModeStorage. */
     public void rezeroAt(double degrees) {
-        zeroTicks = motor.getCurrentPosition() - (int) Math.round(degrees * TICKS_PER_DEGREE);
+        zeroTicks = encoderTicks() - (int) Math.round(degrees * TICKS_PER_DEGREE);
         OpModeStorage.turretZeroTicks = zeroTicks;
     }
 
@@ -191,11 +197,17 @@ public class Turret {
     // ================= Readouts =================
 
     public double getAngle() {
-        return (motor.getCurrentPosition() - zeroTicks) / TICKS_PER_DEGREE;
+        return (encoderTicks() - zeroTicks) / TICKS_PER_DEGREE;
     }
 
     public double getVelocity() {
-        return motor.getVelocity() / TICKS_PER_DEGREE;
+        return (ENCODER_INVERTED ? -1 : 1) * motor.getVelocity() / TICKS_PER_DEGREE;
+    }
+
+    /** Encoder count with ENCODER_INVERTED applied. */
+    private int encoderTicks() {
+        int raw = motor.getCurrentPosition();
+        return ENCODER_INVERTED ? -raw : raw;
     }
 
     public double getTarget() { return targetDeg; }
