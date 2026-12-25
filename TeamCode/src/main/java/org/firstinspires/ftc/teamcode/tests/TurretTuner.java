@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+import org.firstinspires.ftc.teamcode.sub_systems.Launcher;
 import org.firstinspires.ftc.teamcode.sub_systems.Turret;
 
 /**
@@ -22,6 +23,8 @@ import org.firstinspires.ftc.teamcode.sub_systems.Turret;
  *                  left/right bumper +90/-90 deg, right stick button = 0 deg.
  *   Y  HOLD FIELD  turret holds the field direction it faced when you pressed Y.
  *   Left stick button: declare the current turret position to be 0 deg.
+ *   Right trigger: launcher on/off (open loop at LAUNCHER_POWER), to check the turret with the
+ *   flywheel spinning.
  *
  * EDIT GAINS: HOLD gamepad 1's LEFT TRIGGER (or use gamepad 2, no trigger needed), then
  *   dpad up/down select a gain, dpad right/left +/- step, right/left bumper bigger/smaller step.
@@ -38,7 +41,11 @@ public class TurretTuner extends OpMode {
     private static final String[] GAIN_NAMES = {"kS", "kP", "kD", "kV", "MAX_POWER"};
     private static final double[] STEPS = {0.1, 0.01, 0.001, 0.0001};
 
+    public static double LAUNCHER_POWER = 0.6;
+
     private Turret turret;
+    private Launcher launcher;
+    private boolean launcherOn = false, lastRightTrigger = false;
     private PinpointLocalizer localizer;
     private Mode mode = Mode.MANUAL;
     private double testPower = 0.05;
@@ -57,6 +64,7 @@ public class TurretTuner extends OpMode {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
         turret = new Turret(hardwareMap);
+        launcher = new Launcher(hardwareMap);
         localizer = Constants.localizer(hardwareMap); // only used by HOLD FIELD
         telemetry.addLine("Point the turret straight forward, then press start.");
         telemetry.addData("Ticks per degree", "%.3f", Turret.TICKS_PER_DEGREE);
@@ -86,6 +94,13 @@ public class TurretTuner extends OpMode {
         }
         if (gamepad1.leftStickButtonWasPressed()) { turret.zeroHere(); step(0); }
         if (gamepad1.backWasPressed()) turret.clearFault();
+
+        // ---------- launcher toggle (right trigger) ----------
+        boolean rightTrigger = gamepad1.right_trigger > 0.5;
+        if (rightTrigger && !lastRightTrigger) launcherOn = !launcherOn;
+        lastRightTrigger = rightTrigger;
+        launcher.setPower(launcherOn ? LAUNCHER_POWER : 0);
+        launcher.update();
 
         // ---------- run the mode ----------
         switch (mode) {
@@ -123,6 +138,7 @@ public class TurretTuner extends OpMode {
         // ---------- telemetry ----------
         if (turret.isFaulted()) telemetry.addLine("!!! FAULT: turret ran past its limit. Check DIRECTION. BACK clears.");
         telemetry.addData("Mode", mode);
+        telemetry.addData("Launcher", launcherOn ? String.format("ON (%.0f ticks/s)", launcher.getVelocity()) : "off (right trigger)");
         telemetry.addData("Angle (deg)", "%.2f", turret.getAngle());
         telemetry.addData("Target (deg)", "%.2f", turret.getTarget());
         telemetry.addData("Error (deg)", "%.2f", turret.getError());
@@ -215,6 +231,7 @@ public class TurretTuner extends OpMode {
 
     @Override
     public void stop() {
+        launcher.off();
         turret.off();
         turret.update();
     }
