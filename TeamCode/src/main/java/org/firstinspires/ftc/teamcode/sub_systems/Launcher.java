@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
@@ -43,6 +44,14 @@ public class Launcher {
     /** Never drive the flywheel backwards to slow it down: let it coast instead. */
     public static boolean ALLOW_REVERSE_POWER = false;
 
+    // ---------------- Match use (TeleOp + autonomous) ----------------
+    /** Shot speed in ticks/s, used once speed control is tuned (kV > 0). TODO: distance table. */
+    public static double SHOT_SPEED = 1500;
+    /** Open-loop power used for shots while kV is still 0 (speed control not tuned yet). */
+    public static double SHOT_OPEN_LOOP_POWER = 0.6;
+    /** Open loop can't check speed, so "ready" = this long after spinning up. */
+    public static double OPEN_LOOP_SPINUP_S = 1.5;
+
     public enum Mode { OFF, OPEN_LOOP, VELOCITY }
 
     public final DcMotorEx motor;
@@ -52,6 +61,8 @@ public class Launcher {
     private double targetVelocity = 0;
     private double filteredVelocity = 0;
     private double lastPower = 0, voltage = NOMINAL_VOLTAGE;
+    private boolean spinning = false;
+    private final ElapsedTime spinTimer = new ElapsedTime();
 
     public Launcher(HardwareMap hardwareMap) {
         motor = hardwareMap.get(DcMotorEx.class, MOTOR_NAME);
@@ -82,7 +93,41 @@ public class Launcher {
         setTargetVelocity(rpm * TICKS_PER_REV / 60.0);
     }
 
+    /**
+     * Spin up for shooting: speed control at {@code speed} if it's tuned, otherwise open-loop
+     * {@code openLoopPower}. Call every loop while the launcher should be running.
+     */
+    public void spin(double speed, double openLoopPower) {
+        if (!spinning) {
+            spinning = true;
+            spinTimer.reset();
+        }
+        if (speedControlTuned()) {
+            setTargetVelocity(speed);
+        } else {
+            mode = Mode.OPEN_LOOP;
+            lastPower = Range.clip(openLoopPower, 0, 1);
+            motor.setPower(lastPower);
+        }
+    }
+
+    /** spin() at the default shot speed / power. */
+    public void spinForShot() {
+        spin(SHOT_SPEED, SHOT_OPEN_LOOP_POWER);
+    }
+
+    /** True when it's OK to feed a ball: at speed, or (open loop) spun up long enough. */
+    public boolean readyForShot() {
+        if (!spinning) return false;
+        return speedControlTuned() ? atSpeed() : spinTimer.seconds() > OPEN_LOOP_SPINUP_S;
+    }
+
+    public static boolean speedControlTuned() {
+        return kV > 0;
+    }
+
     public void off() {
+        spinning = false;
         mode = Mode.OFF;
         targetVelocity = 0;
         lastPower = 0;

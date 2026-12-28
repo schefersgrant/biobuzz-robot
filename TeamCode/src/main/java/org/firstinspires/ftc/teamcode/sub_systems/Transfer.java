@@ -16,6 +16,8 @@ public class Transfer {
 
     public static double FEED_POWER = 1.0;
     public static double REVERSE_POWER = -0.6;
+    /** When shooting: how long intake + transfer run to empty the robot. */
+    public static double FEED_TIME_S = 1.5;
 
     /** Positive power must move pieces UP toward the launcher. Re-check after the rebuild. */
     public static DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;

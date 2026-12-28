@@ -15,6 +15,9 @@ public class Gate {
     public static double CLOSED = 0.15;
     public static double OPEN = 0.34;
 
+    /** When shooting: time for the gate to open before the balls are fed. */
+    public static double OPEN_TIME_S = 0.15;
+
     public enum State { UNKNOWN, CLOSED, OPEN }
 
     public final Servo servo;

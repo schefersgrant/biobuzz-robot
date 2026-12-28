@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.Field.Basket;
 import org.firstinspires.ftc.teamcode.OpModeStorage.Alliance;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import org.firstinspires.ftc.teamcode.sub_systems.FlowerServo;
@@ -41,41 +42,22 @@ import org.firstinspires.ftc.teamcode.sub_systems.Turret;
  *   Dpad left/right     turret trim +/- 1 deg (fallback: moves the locked angle)
  *   Dpad up/down        launcher trim +/- 2%
  *   A                   launcher on/off
- *   Right bumper        hold: run transfer in reverse (clear a jam)
+ *   Right bumper        switch target basket A <-> B (the goal is a see-saw: when it tips,
+ *                       the basket to aim at moves). Telemetry shows which one.
+ *   Right trigger       hold: run transfer in reverse (clear a jam)
  *   Left bumper         hold: jog the turret with the right stick X ...
  *   X                   ... then press X with the turret on its alignment mark to re-zero it
- *   B                   reset the robot's position to this alliance's RESET_POSE
+ *   B                   reset the robot's position to this alliance's reset pose
+ *
+ * Field positions (goals, baskets, start/reset poses) live in Field.java, shared with autonomous.
+ * Shot speed/power live in Launcher.java, shot timing in Gate.java / Transfer.java.
  */
 @TeleOp(name = "BIOBUZZ TeleOp", group = "Competition")
 public class CompetitionTeleOp extends OpMode {
 
-    // ======================= Field (TODO: fill in from the game manual) =======================
-    // Pedro field coordinates, inches. Heading in radians, counter-clockwise positive.
-    public static Pose BLUE_GOAL = new Pose(0, 144);    // TODO
-    public static Pose RED_GOAL = new Pose(144, 144);   // TODO
-    /** Where TeleOp thinks the robot starts when no autonomous ran first. */
-    public static Pose BLUE_START = new Pose(72, 8, Math.toRadians(90));  // TODO
-    public static Pose RED_START = new Pose(72, 8, Math.toRadians(90));   // TODO
-    /** A spot you can push the robot into (e.g. a corner) to reset its position (gamepad 2 B). */
-    public static Pose BLUE_RESET_POSE = new Pose(9, 9, Math.toRadians(90));     // TODO
-    public static Pose RED_RESET_POSE = new Pose(135, 9, Math.toRadians(90));    // TODO
-    /** Field direction (radians) that "stick forward" drives toward, seen from each driver station. */
-    public static double BLUE_DRIVER_FORWARD = Math.toRadians(90); // TODO
-    public static double RED_DRIVER_FORWARD = Math.toRadians(90);  // TODO
-
-    // ======================= Launcher =======================
-    /** Speed used until the distance table exists (ticks/s, needs Launcher speed control tuned). */
-    public static double LAUNCHER_SPEED = 1500;
-    /** Open-loop power used while Launcher.kV is still 0 (speed control not tuned yet). */
-    public static double LAUNCHER_OPEN_LOOP_POWER = 0.6;
-    public static double FALLBACK_SPEED = 1500;
-    public static double FALLBACK_OPEN_LOOP_POWER = 0.6;
-    /** Open loop has no speed check, so "ready" = this long after spin-up. */
-    public static double OPEN_LOOP_SPINUP_S = 1.5;
-
-    // ======================= Shooting =======================
-    public static double GATE_OPEN_TIME_S = 0.15; // gate opens, then feeding starts
-    public static double FEED_TIME_S = 1.5;       // how long intake + transfer run per shot
+    // ======================= Fallback (gamepad 2 Y) =======================
+    public static double FALLBACK_SPEED = 1500;          // ticks/s, once speed control is tuned
+    public static double FALLBACK_OPEN_LOOP_POWER = 0.6; // until then
 
     // ======================= Intake current logging / protection =======================
     /** Turn the intake off if its current stays above this for INTAKE_STALL_TIME_S. 0 = off. */
@@ -93,6 +75,7 @@ public class CompetitionTeleOp extends OpMode {
     private FlowerServo flower;
 
     private Alliance alliance = OpModeStorage.alliance;
+    private Basket basket = OpModeStorage.basket;
     private boolean fieldCentric = true;
     private double driverForward;
     private boolean intakeOn = false;
@@ -103,7 +86,6 @@ public class CompetitionTeleOp extends OpMode {
     private boolean lastRightTrigger = false;
 
     private final ElapsedTime shotTimer = new ElapsedTime();
-    private final ElapsedTime spinUpTimer = new ElapsedTime();
     private final ElapsedTime stallTimer = new ElapsedTime();
     private final ElapsedTime loopTimer = new ElapsedTime();
     private double intakePeakAmps = 0;
@@ -136,13 +118,13 @@ public class CompetitionTeleOp extends OpMode {
     public void start() {
         Pose startPose = OpModeStorage.poseFromAuto
                 ? OpModeStorage.autonomousEndPose
-                : (alliance == Alliance.BLUE ? BLUE_START : RED_START);
+                : Field.start(alliance);
         OpModeStorage.poseFromAuto = false; // use it once
         OpModeStorage.alliance = alliance;
+        OpModeStorage.basket = basket;
         follower.setPose(startPose);
-        driverForward = alliance == Alliance.BLUE ? BLUE_DRIVER_FORWARD : RED_DRIVER_FORWARD;
+        driverForward = Field.driverForward(alliance);
         gate.close();
-        spinUpTimer.reset();
         loopTimer.reset();
     }
 
@@ -150,7 +132,7 @@ public class CompetitionTeleOp extends OpMode {
     public void loop() {
         Pose pose = follower.pose();
         double omega = follower.velocity().omega;
-        Pose goal = alliance == Alliance.BLUE ? BLUE_GOAL : RED_GOAL;
+        Pose goal = Field.goal(alliance, basket);
 
         handleGamepad2(pose);
         drive(pose);
@@ -191,17 +173,14 @@ public class CompetitionTeleOp extends OpMode {
         if (gamepad2.yWasPressed()) {
             fallback = !fallback;
             fallbackAngle = turret.getAngle();
-            spinUpTimer.reset();
         }
+        if (gamepad2.rightBumperWasPressed()) basket = basket.other();
         if (gamepad2.dpadLeftWasPressed()) { if (fallback) fallbackAngle += 1; else aimTrimDeg += 1; }
         if (gamepad2.dpadRightWasPressed()) { if (fallback) fallbackAngle -= 1; else aimTrimDeg -= 1; }
         if (gamepad2.dpadUpWasPressed()) launcherTrim += 0.02;
         if (gamepad2.dpadDownWasPressed()) launcherTrim = Math.max(0.5, launcherTrim - 0.02);
 
-        if (gamepad2.aWasPressed()) {
-            launcherOn = !launcherOn;
-            spinUpTimer.reset();
-        }
+        if (gamepad2.aWasPressed()) launcherOn = !launcherOn;
 
         if (gamepad2.xWasPressed()) {
             turret.zeroHere();
@@ -210,36 +189,29 @@ public class CompetitionTeleOp extends OpMode {
             if (fallback) fallbackAngle = 0;
         }
         if (gamepad2.bWasPressed()) {
-            follower.setPose(alliance == Alliance.BLUE ? BLUE_RESET_POSE : RED_RESET_POSE);
+            follower.setPose(Field.resetPose(alliance));
         }
     }
 
     // ============================== Launcher ==============================
 
-    private boolean speedControlTuned() {
-        return Launcher.kV > 0;
-    }
-
     private void updateLauncher() {
         if (!launcherOn) {
             launcher.off();
-            return;
-        }
-        if (speedControlTuned()) {
-            launcher.setTargetVelocity((fallback ? FALLBACK_SPEED : speedForCurrentShot()) * launcherTrim);
+        } else if (fallback) {
+            launcher.spin(FALLBACK_SPEED * launcherTrim, FALLBACK_OPEN_LOOP_POWER * launcherTrim);
         } else {
-            launcher.setPower(Math.min(1.0, (fallback ? FALLBACK_OPEN_LOOP_POWER : LAUNCHER_OPEN_LOOP_POWER) * launcherTrim));
+            launcher.spin(speedForCurrentShot() * launcherTrim, Launcher.SHOT_OPEN_LOOP_POWER * launcherTrim);
         }
     }
 
     /** TODO: replace with the distance table once the launcher is tuned (uses distanceToGoal()). */
     private double speedForCurrentShot() {
-        return LAUNCHER_SPEED;
+        return Launcher.SHOT_SPEED;
     }
 
     private boolean launcherReady() {
-        if (!launcherOn) return false;
-        return speedControlTuned() ? launcher.atSpeed() : spinUpTimer.seconds() > OPEN_LOOP_SPINUP_S;
+        return launcherOn && launcher.readyForShot();
     }
 
     // ============================== Turret ==============================
@@ -284,13 +256,13 @@ public class CompetitionTeleOp extends OpMode {
                 }
                 break;
             case OPENING:
-                if (shotTimer.seconds() > GATE_OPEN_TIME_S) {
+                if (shotTimer.seconds() > Gate.OPEN_TIME_S) {
                     shotTimer.reset();
                     shot = Shot.FEEDING;
                 }
                 break;
             case FEEDING:
-                if (shotTimer.seconds() > FEED_TIME_S) endShot();
+                if (shotTimer.seconds() > Transfer.FEED_TIME_S) endShot();
                 break;
             default:
                 break;
@@ -321,7 +293,7 @@ public class CompetitionTeleOp extends OpMode {
             else if (intakeOn) intake.intake();
             else intake.off();
 
-            if (gamepad2.right_bumper) transfer.reverse(); else transfer.off();
+            if (gamepad2.right_trigger > 0.5) transfer.reverse(); else transfer.off();
         }
 
         // Current logging + optional stall cut-off (data for the 4-piece question).
@@ -339,6 +311,7 @@ public class CompetitionTeleOp extends OpMode {
         telemetry.addData("Alliance", alliance);
         telemetry.addData("Drive", fieldCentric ? "FIELD-centric" : "ROBOT-centric");
         telemetry.addData("Pose", "x %.1f  y %.1f  h %.1f", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+        telemetry.addData("Target basket (gp2 RB)", "%s  (x %.1f, y %.1f)", basket, goal.x(), goal.y());
         telemetry.addData("Distance to goal (in)", "%.1f", distanceToGoal(pose, goal));
         telemetry.addLine();
         telemetry.addData("FALLBACK", fallback ? "ON (turret locked, fixed speed)" : "off");
@@ -347,7 +320,7 @@ public class CompetitionTeleOp extends OpMode {
         telemetry.addData("Turret", "%.1f -> %.1f deg  (trim %+.0f)%s", turret.getAngle(), turret.getTarget(),
                 fallback ? 0 : aimTrimDeg, turret.isFaulted() ? "  FAULT: re-zero (gp2 X)" : "");
         telemetry.addData("Launcher", launcherOn
-                ? String.format("%s  %.0f ticks/s  (trim %.0f%%)", speedControlTuned() ? "SPEED" : "OPEN LOOP",
+                ? String.format("%s  %.0f ticks/s  (trim %.0f%%)", Launcher.speedControlTuned() ? "SPEED" : "OPEN LOOP",
                 launcher.getVelocity(), launcherTrim * 100)
                 : "off (gp2 A)");
         telemetry.addLine();

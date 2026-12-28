@@ -13,6 +13,8 @@ public class OpModeStorage {
     public static boolean poseFromAuto = false;
     /** Alliance chosen in autonomous; TeleOp starts with this selected. */
     public static Alliance alliance = Alliance.BLUE;
+    /** Basket being aimed at when autonomous ended. */
+    public static Field.Basket basket = Field.Basket.A;
 
     /** Turret encoder count at "pointing forward", set by Turret.zeroHere(). Null = not zeroed
      *  yet this power cycle. Motor encoders keep counting between OpModes, so TeleOp can reuse
