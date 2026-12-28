@@ -16,13 +16,13 @@ public final class Field {
     private Field() {}
 
     /** Red mirrors blue across the vertical line x = MIRROR_AXIS_X (field width / 2). */
-    public static double MIRROR_AXIS_X = 141.5 / 2; // TODO: confirm field width (141.5 from your drawing)
+    public static double MIRROR_AXIS_X = 144.0 / 2; //might be 141.5?
 
     // ---------------- Goals (see-saw: the basket you score in moves when the goal tips) -------
-    public static double BLUE_GOAL_X = 3.0;  // TODO
+    public static double BLUE_GOAL_X = 84.0;  // blue x (same for both sides)
     /** The two possible basket heights along the wall (only Y changes when the goal tips). */
-    public static double BASKET_A_Y = 80.0;  // TODO: basket nearer the middle of the field
-    public static double BASKET_B_Y = 130.0; // TODO: basket nearer the far wall
+    public static double BASKET_A_Y = 50.0;
+    public static double BASKET_B_Y = 90.0;
 
     public enum Basket {
         A, B;
@@ -35,9 +35,9 @@ public final class Field {
     // ---------------- Robot poses (BLUE; heading in degrees) ----------------
     public static double[] BLUE_START = {58, 8, 90};        // matches the autonomous path
     /** Push the robot here (e.g. into a corner) and press gamepad 2 B in TeleOp to reset position. */
-    public static double[] BLUE_RESET_POSE = {9, 9, 90};    // TODO
+    public static double[] BLUE_RESET_POSE = {7, 134, 0};    //reset pose for teleop
     /** Field direction (degrees) that "stick up" drives toward, seen from the BLUE driver station. */
-    public static double BLUE_DRIVER_FORWARD_DEG = 90;      // TODO
+    public static double BLUE_DRIVER_FORWARD_DEG = 90;      // i think this is right???
 
     // ============================== Helpers ==============================
 

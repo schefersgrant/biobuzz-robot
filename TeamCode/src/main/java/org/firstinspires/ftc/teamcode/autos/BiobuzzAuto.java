@@ -4,6 +4,7 @@ import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.commands.Commands.waitUntil;
+import static com.pedropathing.ivy.groups.Groups.parallel;
 import static com.pedropathing.ivy.groups.Groups.race;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
@@ -111,13 +112,13 @@ public class BiobuzzAuto extends OpMode {
     private Command atStart() { return nothing(); }
 
     /** At (58, 18). */
-    private Command atPoint1() { return nothing(); }
+    private Command atPoint1() { return sequential(shoot(), flowerDeploy()); } //shoots, deploys flower mechanism and goes to flower
 
     /** At (18, 47). */
-    private Command atPoint2() { return nothing(); }
+    private Command atPoint2() { return sequential(intakeOn(), waitMs(1000)); } //intakes at flower, ramp stays down
 
     /** At (58, 126). */
-    private Command atPoint3() { return nothing(); }
+    private Command atPoint3() { return sequential(flowerStow(), shoot());} //stows ramp, shoots
 
     /** At (9, 120), the end of the route. */
     private Command atPoint4() { return nothing(); }
