@@ -55,8 +55,8 @@ public class Turret {
 
     // ---------------- Geometry ----------------
     /** Turret pivot relative to the robot centre, inches. +X forward, +Y left. */
-    public static double PIVOT_OFFSET_X = -.624; // TODO from CAD
-    public static double PIVOT_OFFSET_Y = 0.0; // TODO from CAD
+    public static double PIVOT_OFFSET_X = 14.9 / 25.4; // 14.9 mm forward of drivetrain centre
+    public static double PIVOT_OFFSET_Y = 0.0;         // centred left-right
 
 
     public enum Mode { OFF, MANUAL, POSITION }
