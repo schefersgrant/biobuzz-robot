@@ -51,11 +51,11 @@ public final class Field {
     }
 
     // ---------------- Robot poses (BLUE; heading in degrees) ----------------
-    public static double[] BLUE_START = {58, 8, 90};        // matches the autonomous path
+    public static double[] BLUE_START = {58, 8, 0};        // matches the autonomous path
     /** Push the robot here (e.g. into a corner) and press gamepad 2 B in TeleOp to reset position. */
     public static double[] BLUE_RESET_POSE = {7, 134, 0};    //reset pose for teleop, blue garden
     /** Field direction (degrees) that "stick up" drives toward, seen from the BLUE driver station. */
-    public static double BLUE_DRIVER_FORWARD_DEG = 90;      // i think this is right???
+    public static double BLUE_DRIVER_FORWARD_DEG = 180;      // i think this is right???
 
     // ============================== Helpers ==============================
 

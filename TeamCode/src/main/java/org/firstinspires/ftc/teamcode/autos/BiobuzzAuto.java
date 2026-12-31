@@ -116,7 +116,7 @@ public class BiobuzzAuto extends OpMode {
     private Command atPoint1() { return sequential(shoot(), flowerDeploy()); } //shoots, deploys flower mechanism and goes to flower
 
     /** At (18, 47). */
-    private Command atPoint2() { return sequential(intakeOn(), waitMs(1000)); } //intakes at flower, ramp stays down
+    private Command atPoint2() { return sequential(intakeOn(), waitMs(1000), intakeOff()); } //intakes at flower, ramp stays down
 
     /** At (58, 126). */
     private Command atPoint3() { return sequential(flowerStow(), shoot());} //stows ramp, shoots
