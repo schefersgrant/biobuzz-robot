@@ -29,6 +29,7 @@ import org.firstinspires.ftc.teamcode.sub_systems.FlowerServo;
 import org.firstinspires.ftc.teamcode.sub_systems.Gate;
 import org.firstinspires.ftc.teamcode.sub_systems.Intake;
 import org.firstinspires.ftc.teamcode.sub_systems.Launcher;
+import org.firstinspires.ftc.teamcode.sub_systems.ShotTable;
 import org.firstinspires.ftc.teamcode.sub_systems.Transfer;
 import org.firstinspires.ftc.teamcode.sub_systems.Turret;
 
@@ -199,7 +200,9 @@ public class BiobuzzAuto extends OpMode {
         Pose pose = follower.pose();
         Pose goal = Field.aimPoint(alliance, basket, pose); // bank-adjusted CELL aim point
         turret.aimAt(goal.x(), goal.y(), pose, follower.velocity().omega);
-        if (launcherOn) launcher.spinForShot(); else launcher.off();
+        double distance = Math.hypot(goal.x() - pose.x(), goal.y() - pose.y());
+        if (launcherOn) launcher.spin(ShotTable.speedFor(distance), Launcher.SHOT_OPEN_LOOP_POWER);
+        else launcher.off();
         turret.update();
         launcher.update();
 

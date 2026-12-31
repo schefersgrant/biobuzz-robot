@@ -17,6 +17,7 @@ import org.firstinspires.ftc.teamcode.sub_systems.FlowerServo;
 import org.firstinspires.ftc.teamcode.sub_systems.Gate;
 import org.firstinspires.ftc.teamcode.sub_systems.Intake;
 import org.firstinspires.ftc.teamcode.sub_systems.Launcher;
+import org.firstinspires.ftc.teamcode.sub_systems.ShotTable;
 import org.firstinspires.ftc.teamcode.sub_systems.Transfer;
 import org.firstinspires.ftc.teamcode.sub_systems.Turret;
 
@@ -50,7 +51,8 @@ import org.firstinspires.ftc.teamcode.sub_systems.Turret;
  *   B                   reset the robot's position to this alliance's reset pose
  *
  * Field positions (goals, baskets, start/reset poses) live in Field.java, shared with autonomous.
- * Shot speed/power live in Launcher.java, shot timing in Gate.java / Transfer.java.
+ * Shot speed comes from ShotTable.java (distance -> speed, filled with the Shot Table Tuner);
+ * open-loop power from Launcher.java; shot timing in Gate.java / Transfer.java.
  */
 @TeleOp(name = "BIOBUZZ TeleOp", group = "Competition")
 public class CompetitionTeleOp extends OpMode {
@@ -136,7 +138,7 @@ public class CompetitionTeleOp extends OpMode {
 
         handleGamepad2(pose);
         drive(pose);
-        updateLauncher();
+        updateLauncher(distanceToGoal(pose, goal));
         updateTurret(pose, omega, goal);
         boolean ready = turret.isAtTarget() && launcherReady();
         updateShot(ready);
@@ -195,19 +197,14 @@ public class CompetitionTeleOp extends OpMode {
 
     // ============================== Launcher ==============================
 
-    private void updateLauncher() {
+    private void updateLauncher(double distanceIn) {
         if (!launcherOn) {
             launcher.off();
         } else if (fallback) {
             launcher.spin(FALLBACK_SPEED * launcherTrim, FALLBACK_OPEN_LOOP_POWER * launcherTrim);
         } else {
-            launcher.spin(speedForCurrentShot() * launcherTrim, Launcher.SHOT_OPEN_LOOP_POWER * launcherTrim);
+            launcher.spin(ShotTable.speedFor(distanceIn) * launcherTrim, Launcher.SHOT_OPEN_LOOP_POWER * launcherTrim);
         }
-    }
-
-    /** TODO: replace with the distance table once the launcher is tuned (uses distanceToGoal()). */
-    private double speedForCurrentShot() {
-        return Launcher.SHOT_SPEED;
     }
 
     private boolean launcherReady() {
