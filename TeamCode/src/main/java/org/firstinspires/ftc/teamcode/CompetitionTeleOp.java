@@ -132,7 +132,7 @@ public class CompetitionTeleOp extends OpMode {
     public void loop() {
         Pose pose = follower.pose();
         double omega = follower.velocity().omega;
-        Pose goal = Field.goal(alliance, basket);
+        Pose goal = Field.aimPoint(alliance, basket, pose); // bank-adjusted CELL aim point
 
         handleGamepad2(pose);
         drive(pose);

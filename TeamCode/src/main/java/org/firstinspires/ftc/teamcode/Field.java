@@ -7,10 +7,11 @@ import org.firstinspires.ftc.teamcode.OpModeStorage.Alliance;
 
 /**
  * BIOBUZZ field positions, shared by autonomous and TeleOp.
+ * The HIVEs are in the centre of the field; red and blue are mirror images left/right.
  *
  * Pedro field coordinates: inches, (0, 0) in a corner, heading counter-clockwise from +X.
- * Everything is written for the BLUE alliance; RED is the mirror image across MIRROR_AXIS_X.
- * TODO: values marked TODO are guesses from the path planner drawing; measure them on a field.
+ * Robot poses are written for the BLUE alliance; RED is the mirror image across MIRROR_AXIS_X.
+ * HIVE CELL positions are given for each alliance separately (measured).
  */
 public final class Field {
     private Field() {}
@@ -18,11 +19,28 @@ public final class Field {
     /** Red mirrors blue across the vertical line x = MIRROR_AXIS_X (field width / 2). */
     public static double MIRROR_AXIS_X = 144.0 / 2; //might be 141.5?
 
-    // ---------------- Goals (see-saw: the basket you score in moves when the goal tips) -------
-    public static double BLUE_GOAL_X = 84.0;  // blue x (same for both sides)
-    /** The two possible basket heights along the wall (only Y changes when the goal tips). */
-    public static double BASKET_A_Y = 50.0;
-    public static double BASKET_B_Y = 90.0;
+    // ---------------- HIVE CELLs ----------------
+    // Each alliance shoots into the upward-facing CELL of its own HIVE. When the HIVE TIPS, the
+    // other CELL faces up, so the target moves in Y. Basket A / B = which CELL is up.
+    // Positions are the CELL's front lip, measured in the Pedro visualizer.
+    public static double BLUE_CELL_X = 84.0;  // centre of the CELL's 20 in length
+    public static double RED_CELL_X = 58.0;   // measured (not mirrored: 2*72-84 would be 60)
+    public static double CELL_A_LIP_Y = 50.0; // CELL up on the red-garden side
+    public static double CELL_B_LIP_Y = 90.0; // CELL up on the other side
+
+    /** CELL opening: ~20 in long along X, ~12 in deep along Y (competition manual 9.6). */
+    public static double CELL_LENGTH = 20.0;
+    /** How far past the front lip, toward the HIVE centre, to aim. 6 = middle of the 12 in depth.
+     *  Make it negative if the "front lip" turns out to be the inner edge. */
+    public static double AIM_DEPTH = 6.0;
+
+    // ---------------- Bank shots ----------------
+    // From in front of a CELL, aim at its middle. From a corner, aim toward the FAR end of the
+    // CELL so the ball banks off the far end wall and drops in.
+    /** 0 = always aim at the middle. 1 = slide all the way to the far end on a shot along X. */
+    public static double BANK_GAIN = 0.8;
+    /** The farthest aim point stays this far in from the far end wall. */
+    public static double BANK_END_INSET = 3.0;
 
     public enum Basket {
         A, B;
@@ -47,9 +65,29 @@ public final class Field {
         return alliance == Alliance.RED ? degrees.mirrorX(MIRROR_AXIS_X) : degrees;
     }
 
-    public static Pose goal(Alliance alliance, Basket basket) {
-        double y = basket == Basket.A ? BASKET_A_Y : BASKET_B_Y;
-        return poses(alliance).of(BLUE_GOAL_X, y, 0);
+    /** Middle of the CELL opening (no bank adjustment). */
+    public static Pose cellCenter(Alliance alliance, Basket basket) {
+        double lip = basket == Basket.A ? CELL_A_LIP_Y : CELL_B_LIP_Y;
+        double hiveCenterY = (CELL_A_LIP_Y + CELL_B_LIP_Y) / 2;
+        double inward = Math.signum(hiveCenterY - lip);
+        double x = alliance == Alliance.BLUE ? BLUE_CELL_X : RED_CELL_X;
+        return new Pose(x, lip + inward * AIM_DEPTH, 0);
+    }
+
+    /**
+     * Where the turret should aim from {@code robot}: the CELL's middle when shooting from in
+     * front of it, sliding toward the FAR end of the CELL as the shot comes in more along the
+     * CELL's length (corner shots), so the ball banks off the far end wall.
+     */
+    public static Pose aimPoint(Alliance alliance, Basket basket, Pose robot) {
+        Pose c = cellCenter(alliance, basket);
+        double dx = c.x() - robot.x(), dy = c.y() - robot.y();
+        double dist = Math.hypot(dx, dy);
+        // How much of the shot runs along the CELL's length: 0 = square on, +/-1 = end on.
+        double along = dist > 1e-6 ? dx / dist : 0;
+        double maxShift = CELL_LENGTH / 2 - BANK_END_INSET;
+        // Shift in the direction of travel = toward the far end.
+        return new Pose(c.x() + BANK_GAIN * along * maxShift, c.y(), 0);
     }
 
     public static Pose start(Alliance alliance) {

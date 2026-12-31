@@ -197,7 +197,7 @@ public class BiobuzzAuto extends OpMode {
         Scheduler.execute();
 
         Pose pose = follower.pose();
-        Pose goal = Field.goal(alliance, basket);
+        Pose goal = Field.aimPoint(alliance, basket, pose); // bank-adjusted CELL aim point
         turret.aimAt(goal.x(), goal.y(), pose, follower.velocity().omega);
         if (launcherOn) launcher.spinForShot(); else launcher.off();
         turret.update();
