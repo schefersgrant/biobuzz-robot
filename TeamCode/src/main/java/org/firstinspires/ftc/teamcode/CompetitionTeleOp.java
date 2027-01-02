@@ -25,6 +25,8 @@ import org.firstinspires.ftc.teamcode.sub_systems.Turret;
  * BIOBUZZ competition TeleOp.
  *
  * INIT: gamepad 1 X = BLUE alliance, B = RED (defaults to the alliance autonomous used).
+ *       Dpad up/down: if no autonomous ran, start at the GARDEN CORNER (reset pose, default) or
+ *       at the AUTO START pose.
  *       Line the turret up with its alignment mark unless autonomous already ran.
  *
  * GAMEPAD 1 - driving and scoring
@@ -34,6 +36,9 @@ import org.firstinspires.ftc.teamcode.sub_systems.Turret;
  *   Right trigger       SHOOT: waits until turret on target + launcher at speed, opens the
  *                       gate, then runs intake + transfer for FEED_TIME. Press again to cancel.
  *   A                   flower servo: deploy / stow
+ *
+ * ONE CONTROLLER: hold gamepad 1's LEFT BUMPER ("shift") and gamepad 1 does everything
+ *   gamepad 2 does below (robot keeps driving). Shift + left trigger + right stick X = turret jog.
  *
  * GAMEPAD 2 - adjustments
  *   Back                robot-centric / field-centric toggle
@@ -86,6 +91,8 @@ public class CompetitionTeleOp extends OpMode {
     private double fallbackAngle = 0, aimTrimDeg = 0, launcherTrim = 1.0;
     private Shot shot = Shot.IDLE;
     private boolean lastRightTrigger = false;
+    private boolean shift = false;          // gamepad 1 left bumper: gamepad 1 acts as gamepad 2
+    private boolean startAtCorner = true;   // no autonomous: start at the reset pose
 
     private final ElapsedTime shotTimer = new ElapsedTime();
     private final ElapsedTime stallTimer = new ElapsedTime();
@@ -110,8 +117,12 @@ public class CompetitionTeleOp extends OpMode {
     public void init_loop() {
         if (gamepad1.xWasPressed()) alliance = Alliance.BLUE;
         if (gamepad1.bWasPressed()) alliance = Alliance.RED;
+        if (gamepad1.dpadUpWasPressed() || gamepad1.dpadDownWasPressed()) startAtCorner = !startAtCorner;
+        Pose s = startAtCorner ? Field.resetPose(alliance) : Field.start(alliance);
         telemetry.addData("Alliance (X blue / B red)", alliance);
-        telemetry.addData("Start pose", OpModeStorage.poseFromAuto ? "from autonomous" : "alliance START pose");
+        telemetry.addData("Start pose", OpModeStorage.poseFromAuto ? "from autonomous"
+                : String.format("%s (dpad up/down): x %.0f  y %.0f  heading %.0f",
+                startAtCorner ? "GARDEN CORNER" : "AUTO START", s.x(), s.y(), Math.toDegrees(s.heading())));
         telemetry.addData("Turret zero", OpModeStorage.turretZeroTicks != null ? "kept from earlier OpMode" : "set at INIT (line up the mark!)");
         telemetry.update();
     }
@@ -120,7 +131,7 @@ public class CompetitionTeleOp extends OpMode {
     public void start() {
         Pose startPose = OpModeStorage.poseFromAuto
                 ? OpModeStorage.autonomousEndPose
-                : Field.start(alliance);
+                : (startAtCorner ? Field.resetPose(alliance) : Field.start(alliance));
         OpModeStorage.poseFromAuto = false; // use it once
         OpModeStorage.alliance = alliance;
         OpModeStorage.basket = basket;
@@ -135,6 +146,7 @@ public class CompetitionTeleOp extends OpMode {
         Pose pose = follower.pose();
         double omega = follower.velocity().omega;
         Pose goal = Field.aimPoint(alliance, basket, pose); // bank-adjusted CELL aim point
+        shift = gamepad1.left_bumper;
 
         handleGamepad2(pose);
         drive(pose);
@@ -144,7 +156,7 @@ public class CompetitionTeleOp extends OpMode {
         updateShot(ready);
         updateIntake();
 
-        if (gamepad1.aWasPressed()) flower.toggle();
+        if (!shift && gamepad1.aWasPressed()) flower.toggle();
 
         follower.update();
         turret.update();
@@ -159,7 +171,7 @@ public class CompetitionTeleOp extends OpMode {
         // Pedro convention: +forward, +strafe = LEFT, +turn = counter-clockwise.
         double forward = -gamepad1.left_stick_y;
         double strafe = -gamepad1.left_stick_x;
-        double turn = -gamepad1.right_stick_x;
+        double turn = gamepad1JoggingTurret() ? 0 : -gamepad1.right_stick_x;
         DrivePowers powers = fieldCentric
                 ? ManualDrive.fieldCentric(forward, strafe, turn, pose.heading(), -driverForward)
                 : new DrivePowers(forward, strafe, turn);
@@ -168,29 +180,34 @@ public class CompetitionTeleOp extends OpMode {
 
     // ============================== Gamepad 2 ==============================
 
-    private void handleGamepad2(Pose pose) {
-        if (gamepad2.backWasPressed()) fieldCentric = !fieldCentric;
-        if (gamepad2.startWasPressed()) driverForward = pose.heading();
+    /** Shift + left trigger on gamepad 1: right stick X jogs the turret instead of turning. */
+    private boolean gamepad1JoggingTurret() {
+        return shift && gamepad1.left_trigger > 0.5;
+    }
 
-        if (gamepad2.yWasPressed()) {
+    private void handleGamepad2(Pose pose) {
+        if ((gamepad2.backWasPressed() | (shift && gamepad1.backWasPressed()))) fieldCentric = !fieldCentric;
+        if ((gamepad2.startWasPressed() | (shift && gamepad1.startWasPressed()))) driverForward = pose.heading();
+
+        if ((gamepad2.yWasPressed() | (shift && gamepad1.yWasPressed()))) {
             fallback = !fallback;
             fallbackAngle = turret.getAngle();
         }
-        if (gamepad2.rightBumperWasPressed()) basket = basket.other();
-        if (gamepad2.dpadLeftWasPressed()) { if (fallback) fallbackAngle += 1; else aimTrimDeg += 1; }
-        if (gamepad2.dpadRightWasPressed()) { if (fallback) fallbackAngle -= 1; else aimTrimDeg -= 1; }
-        if (gamepad2.dpadUpWasPressed()) launcherTrim += 0.02;
-        if (gamepad2.dpadDownWasPressed()) launcherTrim = Math.max(0.5, launcherTrim - 0.02);
+        if ((gamepad2.rightBumperWasPressed() | (shift && gamepad1.rightBumperWasPressed()))) basket = basket.other();
+        if ((gamepad2.dpadLeftWasPressed() | (shift && gamepad1.dpadLeftWasPressed()))) { if (fallback) fallbackAngle += 1; else aimTrimDeg += 1; }
+        if ((gamepad2.dpadRightWasPressed() | (shift && gamepad1.dpadRightWasPressed()))) { if (fallback) fallbackAngle -= 1; else aimTrimDeg -= 1; }
+        if ((gamepad2.dpadUpWasPressed() | (shift && gamepad1.dpadUpWasPressed()))) launcherTrim += 0.02;
+        if ((gamepad2.dpadDownWasPressed() | (shift && gamepad1.dpadDownWasPressed()))) launcherTrim = Math.max(0.5, launcherTrim - 0.02);
 
-        if (gamepad2.aWasPressed()) launcherOn = !launcherOn;
+        if ((gamepad2.aWasPressed() | (shift && gamepad1.aWasPressed()))) launcherOn = !launcherOn;
 
-        if (gamepad2.xWasPressed()) {
+        if ((gamepad2.xWasPressed() | (shift && gamepad1.xWasPressed()))) {
             turret.zeroHere();
             turret.clearFault();
             aimTrimDeg = 0;
             if (fallback) fallbackAngle = 0;
         }
-        if (gamepad2.bWasPressed()) {
+        if ((gamepad2.bWasPressed() | (shift && gamepad1.bWasPressed()))) {
             follower.setPose(Field.resetPose(alliance));
         }
     }
@@ -216,6 +233,8 @@ public class CompetitionTeleOp extends OpMode {
     private void updateTurret(Pose pose, double omega, Pose goal) {
         if (gamepad2.left_bumper) {
             turret.setManualPower(-gamepad2.right_stick_x * 0.3); // jog to the alignment mark
+        } else if (gamepad1JoggingTurret()) {
+            turret.setManualPower(-gamepad1.right_stick_x * 0.3);
         } else if (fallback) {
             turret.setTarget(fallbackAngle);
         } else {
@@ -232,7 +251,7 @@ public class CompetitionTeleOp extends OpMode {
 
     private void updateShot(boolean ready) {
         boolean rightTrigger = gamepad1.right_trigger > 0.5;
-        boolean pressed = rightTrigger && !lastRightTrigger;
+        boolean pressed = !shift && rightTrigger && !lastRightTrigger;
         lastRightTrigger = rightTrigger;
 
         if (pressed) {
@@ -276,7 +295,7 @@ public class CompetitionTeleOp extends OpMode {
     // ============================== Intake / transfer ==============================
 
     private void updateIntake() {
-        if (gamepad1.rightBumperWasPressed()) {
+        if (!shift && gamepad1.rightBumperWasPressed()) {
             intakeOn = !intakeOn;
             intakePeakAmps = 0;
             stallTimer.reset();
@@ -286,11 +305,12 @@ public class CompetitionTeleOp extends OpMode {
             intake.intake();
             transfer.feed();
         } else {
-            if (gamepad1.left_trigger > 0.1) intake.outtake();
+            if (!shift && gamepad1.left_trigger > 0.1) intake.outtake();
             else if (intakeOn) intake.intake();
             else intake.off();
 
-            if (gamepad2.right_trigger > 0.5) transfer.reverse(); else transfer.off();
+            boolean reverseTransfer = gamepad2.right_trigger > 0.5 || (shift && gamepad1.right_trigger > 0.5);
+            if (reverseTransfer) transfer.reverse(); else transfer.off();
         }
 
         // Current logging + optional stall cut-off (data for the 4-piece question).
@@ -305,6 +325,7 @@ public class CompetitionTeleOp extends OpMode {
     // ============================== Telemetry ==============================
 
     private void telemetryOut(Pose pose, Pose goal, boolean ready) {
+        if (shift) telemetry.addLine(">> SHIFT: gamepad 1 = gamepad 2 controls <<");
         telemetry.addData("Alliance", alliance);
         telemetry.addData("Drive", fieldCentric ? "FIELD-centric" : "ROBOT-centric");
         telemetry.addData("Pose", "x %.1f  y %.1f  h %.1f", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
