@@ -34,7 +34,7 @@ import org.firstinspires.ftc.teamcode.sub_systems.Transfer;
 import org.firstinspires.ftc.teamcode.sub_systems.Turret;
 
 /**
- * BIOBUZZ autonomous, built from the Pedro path planner route (written for BLUE; RED is mirrored
+ * BIOBUZZ autonomous, built from the Pedro path planner route (written for BLUE; RED is rotated 180 deg
  * automatically).
  *
  * INIT: gamepad 1 X = BLUE, B = RED, Y = switch target basket. Line the turret up with its
@@ -73,7 +73,7 @@ public class BiobuzzAuto extends OpMode {
     // ============================== Route ==============================
 
     private void buildPoses() {
-        PoseFactory p = Field.poses(alliance); // degrees, mirrored for RED
+        PoseFactory p = Field.poses(alliance); // degrees, rotated 180 deg for RED
         start = Field.start(alliance);         // (58, 8, 90) - kept in Field.java so TeleOp agrees
         point1 = p.of(58, 18, 90);
         point2 = p.of(18, 47, 180);
