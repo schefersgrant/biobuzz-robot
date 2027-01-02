@@ -26,7 +26,7 @@ import org.firstinspires.ftc.teamcode.sub_systems.Turret;
  *
  *   FIELD  (real field): aims at the real HIVE CELL from Field.java, bank-adjusted, exactly like
  *          TeleOp, so the recorded distances match what TeleOp looks up. Start the robot pushed
- *          into the corner given by FIELD_START (blue coordinates; mirrored for red). Pick the
+ *          into the reset-pose corner from Field.java (the same corner as TeleOp's gp2 B). Pick the
  *          alliance (X blue / B red) and the upward CELL (Y) during INIT too.
  *   MOCK   (your own target): put the robot at its start spot facing +X, measure where the middle
  *          of the target's opening is relative to the robot's centre and enter it as TARGET_X
@@ -58,13 +58,6 @@ public class ShotTableTuner extends OpMode {
     public static double TARGET_X = 48;
     public static double TARGET_Y = 0;
 
-    /**
-     * FIELD mode start pose (BLUE coordinates, degrees; mirrored for red): the robot's centre
-     * when pushed into the bottom-left corner. (0, 0) is the corner point itself, so the centre
-     * sits half the robot's width / length out from the walls. 14 x 15 in robot facing +Y.
-     * If the Pinpoint's tracking centre isn't the middle of the robot, adjust these.
-     */
-    public static double[] FIELD_START = {7.0, 7.5, 90};
     public static double DRIVE_SCALE = 0.5;
     public static double MERGE_IN = 3;
 
@@ -128,7 +121,7 @@ public class ShotTableTuner extends OpMode {
 
     private Pose startPose() {
         return fieldMode
-                ? Field.poses(alliance).of(FIELD_START[0], FIELD_START[1], FIELD_START[2])
+                ? Field.resetPose(alliance)
                 : Pose.zero();
     }
 
